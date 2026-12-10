@@ -253,7 +253,7 @@
 	#define _XTPLIB_VISUALSTUDIO_VERSION "vc150"
 #elif (_MSC_VER >= 1920) && (_MSC_VER < 1930)
 	#define _XTPLIB_VISUALSTUDIO_VERSION "vc160"
-#elif (_MSC_VER >= 1930) && (_MSC_VER < 1940)
+#elif (_MSC_VER >= 1930)
 	#define _XTPLIB_VISUALSTUDIO_VERSION "vc160"
 #else
 	#error "Unknown Visual Studio version"

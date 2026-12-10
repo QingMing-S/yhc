@@ -106,7 +106,8 @@ jobs:
           $t = Get-Content $p -Raw
           if ($t -notmatch '_XTPLIB_VISUALSTUDIO_VERSION "vc160"') { throw "vc160 not applied" }
           if ($t -match '(?m)^#elif\s*$') { throw "dangling #elif remains" }
-          Write-Host "header patched: vc160 + dangling #elif -> #else"
+          if ($t -match '_MSC_VER < 1940') { throw "MSC_VER upper bound still present" }
+          Write-Host "header patched: vc160 + open-ended #elif"
 
       - name: SDK 8.1 -> 已安装版本
         shell: pwsh
