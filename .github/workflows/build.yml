@@ -3,7 +3,7 @@ name: build-rat
 on:
   workflow_dispatch:
   push:
-    branches: [master]
+    branches: [main, master]
 
 jobs:
   codejock:
