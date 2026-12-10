@@ -7,6 +7,7 @@
 
 #pragma warning(disable : 4786)
 #include <list>
+#include <string>
 using namespace std;
 
 #include "../Manager.h"
