@@ -70,11 +70,12 @@ static BOOL ResolveAddr(CString &strAddr)
 	if (LooksLikeAddr(strAddr))
 		return TRUE;
 
-	// 内嵌值：未覆写时尾部是 '0' 填充，截到首个非法字符
+	// 内嵌值：以 0 字节结尾；未覆写时是 "@IPADDR@..."，遇 '@' 也算结束
 	CString strCut;
-	for (int i = 0; i < (int)strlen(g_szEmbeddedAddr); i++)
+	for (int i = 0; i < (int)sizeof(g_szEmbeddedAddr); i++)
 	{
 		char c = g_szEmbeddedAddr[i];
+		if (c == 0 || c == '@') break;
 		if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') ||
 			(c >= 'A' && c <= 'Z') || c == '.' || c == '-')
 			strCut += (TCHAR)c;

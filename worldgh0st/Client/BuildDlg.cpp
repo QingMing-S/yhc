@@ -275,7 +275,7 @@ CString GetInternetIP()
 	return ip;
 }
 
-// 把上线地址写进 PE 内的内嵌占位（定长 40 字节，'0' 填充），返回是否写入成功
+// 把上线地址写进 PE 内的内嵌占位（定长 40 字节，0 字节填充结尾），返回是否写入成功
 #define EMBED_ADDR_LEN 40
 
 static BOOL PatchAddrString(LPCTSTR pszFile, LPCTSTR pszAddr)
@@ -310,7 +310,7 @@ static BOOL PatchAddrString(LPCTSTR pszFile, LPCTSTR pszAddr)
 	if (bFound)
 	{
 		char szPatch[EMBED_ADDR_LEN];
-		memset(szPatch, '0', sizeof(szPatch));
+		memset(szPatch, 0, sizeof(szPatch));
 
 		// 本工程为 MultiByte 字符集，pszAddr 已是窄串，直接按长度拷贝
 		int nLen = __min((int)strlen(pszAddr), EMBED_ADDR_LEN);
