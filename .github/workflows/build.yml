@@ -1,0 +1,122 @@
+name: build-rat
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+
+jobs:
+  codejock:
+    name: 1-编译 XTToolkitPro 静态库
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 解压 XTP 源码
+        shell: pwsh
+        run: |
+          & "$env:ProgramFiles\7-Zip\7z.exe" x "vendor\xtp-v18.5-min.7z" "-pcodejock" "-oxtp" -y
+          if ($LASTEXITCODE -ne 0) { throw "7z extract failed: $LASTEXITCODE" }
+          Test-Path "xtp\Workspace\ToolkitPro\ToolkitPro_vc160.sln"
+
+      - name: 工具集 v142 -> v143
+        shell: pwsh
+        run: |
+          Get-ChildItem "xtp\Workspace" -Recurse -Include *.vcxproj | ForEach-Object {
+            (Get-Content $_.FullName -Raw) -replace 'v142','v143' | Set-Content $_.FullName -NoNewline
+          }
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: 编译 ToolkitProStatic (Win32 Release, MBCS)
+        shell: pwsh
+        run: |
+          msbuild "xtp\Workspace\ToolkitPro\ToolkitPro_vc160.sln" `
+            /t:Codejock.ToolkitPro.Static `
+            /p:Configuration="Static Release" `
+            /p:Platform=x86 `
+            /p:PlatformToolset=v143 `
+            /p:CharacterSet=MultiByte `
+            /p:UseOfMfc=Static `
+            /m /v:m
+          if ($LASTEXITCODE -ne 0) { throw "build failed: $LASTEXITCODE" }
+
+      - name: 检查产物
+        shell: pwsh
+        run: |
+          Get-ChildItem "xtp\lib" -Recurse -Filter *.lib | Select-Object FullName, Length
+          $n = (Get-ChildItem "xtp\lib" -Recurse -Filter *.lib).Count
+          if ($n -eq 0) { throw "no lib produced" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xtp-libs
+          path: xtp/lib/**
+          if-no-files-found: error
+
+      - name: 同时缓存 XTP 头文件
+        shell: pwsh
+        run: |
+          & "$env:ProgramFiles\7-Zip\7z.exe" a -tzip "xtp-headers.zip" "xtp\Source\*" -r
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xtp-headers
+          path: xtp-headers.zip
+
+  rat:
+    name: 2-编译远控 (Client + Server)
+    needs: codejock
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: xtp-libs
+          path: xtp/lib
+      - uses: actions/download-artifact@v4
+        with:
+          name: xtp-headers
+          path: .
+
+      - name: 解压头文件
+        shell: pwsh
+        run: |
+          & "$env:ProgramFiles\7-Zip\7z.exe" x "xtp-headers.zip" "-oxtp" -y
+          Test-Path "xtp\Source\XTToolkitPro.h"
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: 编译
+        shell: pwsh
+        run: |
+          $root = "$PWD\xtp\Source"
+          $lib  = "$PWD\xtp\lib\vc160"
+          foreach ($proj in @("worldgh0st\Server\Server.vcxproj","worldgh0st\Client\Client.vcxproj")) {
+            Write-Host "=== $proj ==="
+            msbuild $proj `
+              /p:Configuration=Release `
+              /p:Platform=Win32 `
+              /p:PlatformToolset=v143 `
+              /p:CharacterSet=MultiByte `
+              /p:UseOfMfc=Static `
+              "/p:PreprocessorDefinitions=_XTPLIB_VISUALSTUDIO_VERSION=vc160;%(PreprocessorDefinitions)" `
+              "/p:IncludePath=$root;`$(IncludePath)" `
+              "/p:LibraryPath=$lib;`$(LibraryPath)" `
+              /p:WholeProgramOptimization=false `
+              /m /v:m
+            if ($LASTEXITCODE -ne 0) { throw "$proj build failed: $LASTEXITCODE" }
+          }
+
+      - name: 收集产物
+        shell: pwsh
+        run: |
+          Get-ChildItem -Recurse -Filter *.exe | Where-Object { $_.FullName -match 'Release' } | Select-Object FullName, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rat-bin
+          path: |
+            worldgh0st/**/Release/**/*.exe
+            worldgh0st/**/Release/**/*.dll
+          if-no-files-found: error
