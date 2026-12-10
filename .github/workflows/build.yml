@@ -132,6 +132,10 @@ jobs:
         run: |
           $root = "$PWD\xtp\Source"
           $lib  = "$PWD\xtp\lib\vc160"
+          $inc  = "/p:IncludePath=$root%3B`$(IncludePath)"
+          $addI = "/p:AdditionalIncludeDirectories=$root%3B%(AdditionalIncludeDirectories)"
+          $addL = "/p:AdditionalLibraryDirectories=$lib%3B%(AdditionalLibraryDirectories)"
+          $defs = "/p:PreprocessorDefinitions=_XTP_RETAIL%3B%(PreprocessorDefinitions)"
           foreach ($proj in @("worldgh0st\Server\Server.vcxproj","worldgh0st\Client\Client.vcxproj")) {
             Write-Host "=== $proj ==="
             msbuild $proj `
@@ -140,10 +144,7 @@ jobs:
               /p:PlatformToolset=v143 `
               /p:CharacterSet=MultiByte `
               /p:UseOfMfc=Static `
-              "/p:PreprocessorDefinitions=_XTP_RETAIL%3B%(PreprocessorDefinitions)" `
-              "/p:IncludePath=$root%3B$(IncludePath)" `
-              "/p:AdditionalIncludeDirectories=$root%3B%(AdditionalIncludeDirectories)" `
-              "/p:AdditionalLibraryDirectories=$lib%3B%(AdditionalLibraryDirectories)" `
+              $defs $inc $addI $addL `
               /p:WholeProgramOptimization=false `
               /m /v:m
             if ($LASTEXITCODE -ne 0) { throw "$proj build failed: $LASTEXITCODE" }
