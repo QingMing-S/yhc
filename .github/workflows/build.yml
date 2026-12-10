@@ -113,7 +113,9 @@ jobs:
       - name: SDK 8.1 -> 已安装版本
         shell: pwsh
         run: |
-          $sdk = (Get-ChildItem "$env:ProgramFiles\Windows Kits\10\Include" -Directory |
+          $roots = @("${env:ProgramFiles(x86)}\Windows Kits\10\Include", "$env:ProgramFiles\Windows Kits\10\Include") | Where-Object { Test-Path $_ }
+          if (-not $roots) { throw "Windows Kits Include not found" }
+          $sdk = (Get-ChildItem $roots -Directory |
                   Where-Object { $_.Name -match '^10\.' } | Sort-Object Name -Descending |
                   Select-Object -First 1).Name
           if (-not $sdk) { throw "no Win10 SDK found" }
