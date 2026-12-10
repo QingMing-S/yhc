@@ -312,9 +312,9 @@ static BOOL PatchAddrString(LPCTSTR pszFile, LPCTSTR pszAddr)
 		char szPatch[EMBED_ADDR_LEN];
 		memset(szPatch, '0', sizeof(szPatch));
 
-		char szAnsi[EMBED_ADDR_LEN + 1] = {0};
-		WideCharToMultiByte(CP_ACP, 0, pszAddr, -1, szAnsi, EMBED_ADDR_LEN, NULL, NULL);
-		memcpy(szPatch, szAnsi, __min((int)strlen(szAnsi), EMBED_ADDR_LEN));
+		// 本工程为 MultiByte 字符集，pszAddr 已是窄串，直接按长度拷贝
+		int nLen = __min((int)strlen(pszAddr), EMBED_ADDR_LEN);
+		memcpy(szPatch, pszAddr, nLen);
 
 		SetFilePointer(h, dwPos, 0, FILE_BEGIN);
 		DWORD dwWritten = 0;
