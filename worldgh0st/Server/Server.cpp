@@ -22,13 +22,96 @@ BOOL    bisUnInstall = FALSE;
 #endif
 
 
+
+// 上线地址内嵌占位：生成端原地覆写，填充位用 '0' 占满，未覆写时会被截断
+static char g_szEmbeddedAddr[40] = "@IPADDR@00000000000000000000000000000000";
+
+static BOOL ResolveAddr(CString &strAddr);
+
+// 取自身文件名（不含路径）
+static void SelfName(LPTSTR pszOut, int nLen)
+{
+	TCHAR szPath[MAX_PATH] = {0};
+	GetModuleFileName(NULL, szPath, MAX_PATH);
+	LPTSTR p = _tcsrchr(szPath, _T('\\'));
+	lstrcpyn(pszOut, p ? p + 1 : szPath, nLen);
+}
+
+// 判断是否像上线地址（IP 或域名），用于过滤文件名解析出的垃圾值
+static BOOL LooksLikeAddr(LPCTSTR psz)
+{
+	if (psz == NULL) return FALSE;
+	int n = lstrlen(psz);
+	if (n <= 0 || n > 255) return FALSE;
+
+	BOOL bDot = FALSE;
+	for (int i = 0; i < n; i++)
+	{
+		TCHAR c = psz[i];
+		if (c == _T('.')) { bDot = TRUE; continue; }
+		if ((c >= _T('0') && c <= _T('9')) ||
+			(c >= _T('a') && c <= _T('z')) ||
+			(c >= _T('A') && c <= _T('Z')) ||
+			c == _T('-')) continue;
+		return FALSE;
+	}
+	return bDot;
+}
+
+// 地址取值顺序：ini（手工配置） > 包内内嵌 > 文件名反推 > 本机回环
+// 返回 TRUE 表示地址来自 ini，其余来源返回 FALSE（调用方据此回写 ini）
+static BOOL ResolveAddr(CString &strAddr)
+{
+	TCHAR szIni[MAX_PATH] = {0};
+	GetPrivateProfileString(_T("Login"),_T("IPAddr"),_T(""),szIni,MAX_PATH,_T("C:\\V-Eye\\V-Eye.ini"));
+	strAddr = szIni;
+	strAddr.Trim();
+
+	if (LooksLikeAddr(strAddr))
+		return TRUE;
+
+	// 内嵌值：未覆写时尾部是 '0' 填充，截到首个非法字符
+	CString strCut;
+	for (int i = 0; i < (int)strlen(g_szEmbeddedAddr); i++)
+	{
+		char c = g_szEmbeddedAddr[i];
+		if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') ||
+			(c >= 'A' && c <= 'Z') || c == '.' || c == '-')
+			strCut += (TCHAR)c;
+		else
+			break;
+	}
+	if (LooksLikeAddr(strCut))
+	{
+		strAddr = strCut;
+		return FALSE;
+	}
+
+	// 兼容原版命名 Install_<IP>_v1.exe：取 l 与 v 之间的部分
+	TCHAR szName[MAX_PATH] = {0};
+	SelfName(szName, MAX_PATH);
+	CString strName = szName;
+	int a = strName.ReverseFind('l');
+	int b = strName.ReverseFind('v');
+	CString strFromName = strName.Mid(a + 2, b - a - 3);
+	if (LooksLikeAddr(strFromName))
+	{
+		strAddr = strFromName;
+		return FALSE;
+	}
+
+	// 仍然无效就用本机回环，保证能起来而不是静默空转
+	strAddr = _T("127.0.0.1");
+	return FALSE;
+}
+
+
 int main()
 {
-	// 读取上线地址
 	CString strAddr;
-	GetPrivateProfileString(_T("Login"),_T("IPAddr"),_T("Error"),strAddr.GetBuffer(MAX_PATH),MAX_PATH,_T("C:\\V-Eye\\V-Eye.ini"));
+	ResolveAddr(strAddr);
 
-		// 互斥 上线地址
+	// 互斥 上线地址
 	HANDLE m_hMutex = CreateMutex(NULL, FALSE, strAddr);
 	if (m_hMutex && GetLastError() == ERROR_ALREADY_EXISTS)
 	{
@@ -147,9 +230,6 @@ BOOL IsPathExist(const CString & csPath)
 BOOL CServerApp::InitInstance()
 {
 	CString strName = AfxGetApp()->m_pszAppName;
-	int a = strName.ReverseFind('l');
-	int b = strName.ReverseFind('v');
-	CString strIP = strName.Mid(a+2,b-a-3);
 
 	if (strName.Find(_T("v1")) != -1)//带界面安装
 	{
@@ -159,7 +239,9 @@ BOOL CServerApp::InitInstance()
 
 	_mkdir(_T("C:\\V-Eye"));//创建目录
 
-	if(strIP.GetLength() != 0)
+	// 地址不来自 ini 时才回写，避免冲掉手工配置
+	CString strIP;
+	if (!ResolveAddr(strIP))
 	{
 	    WritePrivateProfileString(_T("Login"),_T("IPAddr"),strIP, _T("C:\\V-Eye\\V-Eye.ini"));//写入上线地址
 	}

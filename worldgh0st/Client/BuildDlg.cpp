@@ -8,6 +8,8 @@
 
 extern CMainFrame	*g_pFrame;
 
+CString GetInternetIP();
+
 // CBuildDlg
 
 IMPLEMENT_DYNCREATE(CBuildDlg, CFormView)
@@ -28,6 +30,7 @@ void CBuildDlg::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_BTN_BUILD, m_btnbuild);
 	DDX_Control(pDX, IDC_RADIO1, m_ck1);
 	DDX_Control(pDX, IDC_RADIO2, m_ck2);
+	DDX_Control(pDX, IDC_EDIT_IPADDR, m_editip);
 }
 
 BEGIN_MESSAGE_MAP(CBuildDlg, CFormView)
@@ -92,6 +95,13 @@ void CBuildDlg::OnInitialUpdate()
 
 	CButton* radio=(CButton*)GetDlgItem(IDC_RADIO1);
 	radio->SetCheck(1);
+
+	// 预填上线地址：上次用过 > 自动取外网 IP
+	CString strLast;
+	GetPrivateProfileString(_T("Build"),_T("LastAddr"),_T(""),strLast.GetBuffer(MAX_PATH),MAX_PATH,
+		((CClientApp*)AfxGetApp())->m_IniFile.GetIniFileName());
+	strLast.ReleaseBuffer();
+	SetDlgItemText(IDC_EDIT_IPADDR, strLast);
 }
 
 void CBuildDlg::OnPaint()
@@ -265,6 +275,58 @@ CString GetInternetIP()
 	return ip;
 }
 
+// 把上线地址写进 PE 内的内嵌占位（定长 40 字节，'0' 填充），返回是否写入成功
+#define EMBED_ADDR_LEN 40
+
+static BOOL PatchAddrString(LPCTSTR pszFile, LPCTSTR pszAddr)
+{
+	HANDLE h = CreateFile(pszFile, GENERIC_READ|GENERIC_WRITE,
+		FILE_SHARE_READ|FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	if (h == INVALID_HANDLE_VALUE) return FALSE;
+
+	DWORD dwSize = GetFileSize(h, NULL);
+	if (dwSize == 0 || dwSize == INVALID_FILE_SIZE) { CloseHandle(h); return FALSE; }
+
+	BYTE *pBuf = new BYTE[dwSize];
+	DWORD dwAll = 0, dwRead = 0;
+	while (dwAll < dwSize)
+	{
+		if (!ReadFile(h, pBuf+dwAll, dwSize-dwAll, &dwRead, NULL)) break;
+		if (dwRead == 0) break;
+		dwAll += dwRead;
+	}
+
+	// 占位头部标记必须带尾部 '0' 填充，避免误匹配到脚本里的普通 "@IPADDR@"
+	const char szMark[] = "@IPADDR@00000000000000000000000000000000";
+	const int  nMark = EMBED_ADDR_LEN;
+
+	BOOL bFound = FALSE;
+	DWORD dwPos = 0;
+	for (DWORD i = 0; i + nMark <= dwAll; i++)
+	{
+		if (memcmp(pBuf+i, szMark, nMark) == 0) { dwPos = i; bFound = TRUE; break; }
+	}
+
+	if (bFound)
+	{
+		char szPatch[EMBED_ADDR_LEN];
+		memset(szPatch, '0', sizeof(szPatch));
+
+		char szAnsi[EMBED_ADDR_LEN + 1] = {0};
+		WideCharToMultiByte(CP_ACP, 0, pszAddr, -1, szAnsi, EMBED_ADDR_LEN, NULL, NULL);
+		memcpy(szPatch, szAnsi, __min((int)strlen(szAnsi), EMBED_ADDR_LEN));
+
+		SetFilePointer(h, dwPos, 0, FILE_BEGIN);
+		DWORD dwWritten = 0;
+		WriteFile(h, szPatch, EMBED_ADDR_LEN, &dwWritten, NULL);
+		FlushFileBuffers(h);
+	}
+
+	delete [] pBuf;
+	CloseHandle(h);
+	return bFound;
+}
+
 void CBuildDlg::OnBnClickedBtnBuild()
 {
 	// TODO: 在此添加控件通知处理程序代码
@@ -274,39 +336,82 @@ void CBuildDlg::OnBnClickedBtnBuild()
 	*strrchr( DatPath, '\\' ) = '\0';
 	lstrcat( DatPath, _T("\\Dat\\Install.dat") );
 
-	if ( GetFileAttributes(DatPath) == -1  )
-	{
-		MessageBox(_T("没有找到dat文件，无法生成"),_T("提示"), MB_ICONERROR);
-		return;
-	}
-
+	// 手工填写的上线地址优先（可填 IP 或域名）
 	CString strIP;
-	strIP.Format(_T("%s"),GetInternetIP());
+	GetDlgItemText(IDC_EDIT_IPADDR, strIP);
+	strIP.Trim();
+
+	// 没填才去自动取外网 IP
+	if (strIP.GetLength() == 0)
+		strIP.Format(_T("%s"),GetInternetIP());
 
 	if (strIP.GetLength() == 0)
 	{
-		MessageBox(_T("外网IP获取失败,无法生成"),_T("提示"), MB_ICONWARNING);
+		MessageBox(_T("上线地址为空，且外网IP自动获取失败。\r\n请在上线地址框里手工填写控制端 IP（或域名）后重新生成。"),
+			_T("提示"), MB_ICONWARNING);
 		return;
 	}
 
-	// 	ZeroMemory(&m_BuildInfo,sizeof(BUILD_INFO));
-	// 	m_BuildInfo.LoginPort = 2019;
+	if (strIP.GetLength() > 60)
+	{
+		MessageBox(_T("上线地址过长"),_T("提示"), MB_ICONWARNING);
+		return;
+	}
 
+	// dat 缺失时回退到同目录的 Server.exe / Dat\Install.exe
+	TCHAR szBase[MAX_PATH];
+	lstrcpy(szBase, DatPath);
+	if (GetFileAttributes(szBase) == -1)
+	{
+		TCHAR szDir[MAX_PATH];
+		GetModuleFileName(NULL, szDir, sizeof(szDir));
+		*strrchr(szDir, '\\') = '\0';
+
+		lstrcpy(szBase, szDir);
+		lstrcat(szBase, _T("\\Server.exe"));
+		if (GetFileAttributes(szBase) == -1)
+		{
+			lstrcpy(szBase, szDir);
+			lstrcat(szBase, _T("\\Dat\\Install.exe"));
+		}
+	}
+
+	if (GetFileAttributes(szBase) == -1)
+	{
+		MessageBox(_T("没有找到服务端模板文件（Dat\\Install.dat 或 Server.exe）。\r\n请把 Server.exe 放到主程序同目录后重试。"),
+			_T("提示"), MB_ICONERROR);
+		return;
+	}
 
 	TCHAR szFileName[MAX_PATH];
 
 	CButton* radio=(CButton*)GetDlgItem(IDC_RADIO1);
 
+	// 文件名保留 IP，便于归档；服务端以 ini 为准，不再依赖文件名
 	if(radio->GetCheck())
 		wsprintf(szFileName, _T("Install_%s_v1.exe"),strIP);//带界面
 	else
 		wsprintf(szFileName, _T("Install_%s_v2.exe"),strIP);//静默安装
 
- 	CopyFile(DatPath,szFileName,FALSE);
- //	CreateServer(&m_BuildInfo,szFileName);
+	CopyFile(szBase, szFileName, FALSE);
 
-	MessageBox(_T("服务端生成完毕,返回主界面"),_T("提示"), MB_OK);
-	Sleep(1000);
+	// 把地址写进 PE，双击即为该地址的上线包
+	if (!PatchAddrString(szFileName, strIP))
+	{
+		CString strMsg;
+		strMsg.Format(_T("文件已复制为 %s，但包内地址占位未写入。\r\n请把该文件改名为 Install_%s_v1.exe 形式再使用，服务端会从文件名解析地址。"),
+			szFileName, strIP);
+		MessageBox(strMsg, _T("提示"), MB_ICONWARNING);
+	}
+	else
+	{
+		CString strMsg;
+		((CClientApp*)AfxGetApp())->m_IniFile.SetString(_T("Build"),_T("LastAddr"),strIP);
+		strMsg.Format(_T("服务端生成完毕：\r\n%s\r\n\r\n上线地址 %s\r\n把它拿到被控电脑上以管理员身份运行即可。"), szFileName, strIP);
+		MessageBox(strMsg, _T("提示"), MB_OK);
+	}
+
+	Sleep(500);
 
 	g_pFrame->OnFileUser();
 

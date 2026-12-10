@@ -157,11 +157,25 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "$proj build failed: $LASTEXITCODE" }
           }
 
+      - name: 生成 Install.dat 并归位
+        shell: pwsh
+        run: |
+          $bin = Join-Path $env:GITHUB_WORKSPACE "worldgh0st\Bin"
+          $dat = Join-Path $bin "Dat"
+          New-Item -ItemType Directory -Force -Path $dat | Out-Null
+          $srv = Join-Path $bin "Server.exe"
+          if (-not (Test-Path $srv)) { throw "Server.exe missing" }
+          Copy-Item $srv (Join-Path $dat "Install.dat") -Force
+          Write-Host "Install.dat staged"
+          # 生成端优先读 Dat\Install.dat，缺失时回退同目录 Server.exe，两者都留一份
+          if (-not (Test-Path (Join-Path $bin "V-Eye.exe"))) { throw "V-Eye.exe missing" }
+          Write-Host "Server.exe present beside V-Eye.exe"
+
       - name: 收集产物
         shell: pwsh
         run: |
           $dir = Join-Path $env:GITHUB_WORKSPACE "worldgh0st\Bin"
-          Get-ChildItem $dir | Select-Object Name, Length
+          Get-ChildItem $dir -Recurse | Select-Object FullName, Length
 
       - uses: actions/upload-artifact@v4
         with:

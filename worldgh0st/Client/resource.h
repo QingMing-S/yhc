@@ -148,6 +148,8 @@
 #define IDC_STATIC_NET                  1044
 #define IDC_STATIC_SEND                 1045
 #define IDC_STATIC_RECV                 1046
+#define IDC_EDIT_IPADDR                 1600
+#define IDC_STATIC_IPTIP                1601
 #define IDC_BUTTON_PREVIEW              1077
 #define IDC_EDIT_CAPTION                1079
 #define IDC_COMBO_MSG_TYPE              1080

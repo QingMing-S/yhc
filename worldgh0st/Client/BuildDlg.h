@@ -31,6 +31,7 @@ public:
 	CXTPButton m_btnbuild;
 	CXTPButton m_ck1;
 	CXTPButton m_ck2;
+	CEdit   m_editip;
 	virtual void OnInitialUpdate();
 	afx_msg void OnPaint();
 	afx_msg HBRUSH OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor);

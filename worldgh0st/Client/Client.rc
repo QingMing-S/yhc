@@ -445,6 +445,8 @@ BEGIN
     PUSHBUTTON      "生成服务端",IDC_BTN_BUILD,177,186,141,52
     CONTROL         "显示安装界面",IDC_RADIO1,"Button",BS_AUTORADIOBUTTON,183,116,65,15
     CONTROL         "静默安装，不显示安装界面",IDC_RADIO2,"Button",BS_AUTORADIOBUTTON,183,142,109,15
+    LTEXT           "上线地址(IP或域名)，留空则尝试自动获取外网IP:",IDC_STATIC_IPTIP,45,158,150,9
+    EDITTEXT        IDC_EDIT_IPADDR,197,156,110,13,ES_AUTOHSCROLL
     CONTROL         IDB_BITMAP_KEHU,IDC_STATIC_PIC,"Static",SS_BITMAP,45,34,85,79
     LTEXT           "您现在需要在被监管的电脑上安装部署 客户端程序",IDC_STATIC_BUILD,149,37,261,16
     LTEXT           "客户端程序只有5MB,运行隐蔽,资源占用率低，安装后请等待5秒-10秒即可监管电脑。",IDC_STATIC_BUILD2,149,53,244,26
