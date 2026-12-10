@@ -126,6 +126,15 @@ jobs:
 
       - uses: microsoft/setup-msbuild@v2
 
+      - name: 清掉预编译产物
+        shell: pwsh
+        run: |
+          $bin = Join-Path $env:GITHUB_WORKSPACE "worldgh0st\Bin"
+          foreach ($f in @("gh0st.exe","V-Eye.exe","Server.exe")) {
+            $p = Join-Path $bin $f
+            if (Test-Path $p) { Remove-Item $p -Force; Write-Host "removed $f" }
+          }
+
       - name: 编译
         shell: pwsh
         run: |
@@ -151,15 +160,11 @@ jobs:
       - name: 收集产物
         shell: pwsh
         run: |
-          $exe = Get-ChildItem "Release" -Filter *.exe -ErrorAction SilentlyContinue
-          if (-not $exe) { throw "no exe produced" }
-          $exe | Select-Object Name, Length
+          $dir = Join-Path $env:GITHUB_WORKSPACE "worldgh0st\Bin"
+          Get-ChildItem $dir | Select-Object Name, Length
 
       - uses: actions/upload-artifact@v4
         with:
           name: rat-bin
-          path: |
-            Release/*.exe
-            Release/*.dll
-            Release/*.pdb
+          path: worldgh0st/Bin/**
           if-no-files-found: error
