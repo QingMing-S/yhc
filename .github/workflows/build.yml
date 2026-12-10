@@ -31,8 +31,8 @@ jobs:
       - name: 编译 ToolkitProStatic (Win32 Release, MBCS)
         shell: pwsh
         run: |
-          msbuild "xtp\Workspace\ToolkitPro\ToolkitPro_vc160.sln" `
-            /t:Codejock.ToolkitPro.Static `
+          msbuild "xtp\Workspace\ToolkitPro\ToolkitProStatic_vc160.vcxproj" `
+            /t:Build `
             /p:Configuration="Static Release" `
             /p:Platform=x86 `
             /p:PlatformToolset=v143 `
