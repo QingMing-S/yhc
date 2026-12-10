@@ -102,13 +102,11 @@ jobs:
         shell: pwsh
         run: |
           $p = "xtp\Source\XTToolkitPro.h"
+          Copy-Item "patch\XTToolkitPro.h.patched" $p -Force
           $t = Get-Content $p -Raw
-          $old = '_XTPLIB_VISUALSTUDIO_VERSION "vc170"'
-          $new = '_XTPLIB_VISUALSTUDIO_VERSION "vc160"'
-          if ($t.Contains($old)) {
-            Set-Content $p ($t.Replace($old, $new)) -NoNewline
-            Write-Host "patched: vc170 -> vc160"
-          } else { throw "header patch anchor not found" }
+          if ($t -notmatch '_XTPLIB_VISUALSTUDIO_VERSION "vc160"') { throw "vc160 not applied" }
+          if ($t -match '(?m)^#elif\s*$') { throw "dangling #elif remains" }
+          Write-Host "header patched: vc160 + dangling #elif -> #else"
 
       - name: SDK 8.1 -> 已安装版本
         shell: pwsh
