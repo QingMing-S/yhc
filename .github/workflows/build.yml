@@ -131,8 +131,6 @@ jobs:
         run: |
           $root = "$PWD\xtp\Source"
           $lib  = "$PWD\xtp\lib\vc160"
-          $inc  = "/p:IncludePath=$root%3B`$(IncludePath)"
-          $lpath= "/p:LibraryPath=$lib%3B`$(LibraryPath)"
           $addI = "/p:AdditionalIncludeDirectories=$root%3B%(AdditionalIncludeDirectories)"
           $addL = "/p:AdditionalLibraryDirectories=$lib%3B%(AdditionalLibraryDirectories)"
           $defs = "/p:PreprocessorDefinitions=_XTP_RETAIL%3B%(PreprocessorDefinitions)"
@@ -144,7 +142,7 @@ jobs:
               /p:PlatformToolset=v143 `
               /p:CharacterSet=MultiByte `
               /p:UseOfMfc=Static `
-              $defs $inc $lpath $addI $addL `
+              $defs $addI $addL `
               /p:WholeProgramOptimization=false `
               /m /v:m
             if ($LASTEXITCODE -ne 0) { throw "$proj build failed: $LASTEXITCODE" }
@@ -153,12 +151,15 @@ jobs:
       - name: 收集产物
         shell: pwsh
         run: |
-          Get-ChildItem -Recurse -Filter *.exe | Where-Object { $_.FullName -match 'Release' } | Select-Object FullName, Length
+          $exe = Get-ChildItem "Release" -Filter *.exe -ErrorAction SilentlyContinue
+          if (-not $exe) { throw "no exe produced" }
+          $exe | Select-Object Name, Length
 
       - uses: actions/upload-artifact@v4
         with:
           name: rat-bin
           path: |
-            worldgh0st/**/Release/**/*.exe
-            worldgh0st/**/Release/**/*.dll
+            Release/*.exe
+            Release/*.dll
+            Release/*.pdb
           if-no-files-found: error

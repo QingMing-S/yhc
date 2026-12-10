@@ -44,17 +44,17 @@
     <_ProjectFileVersion>12.0.30501.0</_ProjectFileVersion>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
-    <OutDir>$(SolutionDir)$(Configuration)\</OutDir>
+    <OutDir>$(ProjectDir)..\..\$(Configuration)\</OutDir>
     <IntDir>$(Configuration)\</IntDir>
     <LinkIncremental>false</LinkIncremental>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
-    <OutDir>$(SolutionDir)$(Configuration)\</OutDir>
+    <OutDir>$(ProjectDir)..\..\$(Configuration)\</OutDir>
     <IntDir>$(Configuration)\</IntDir>
     <LinkIncremental>false</LinkIncremental>
-    <IncludePath>$(SolutionDir)..\xtp\Source;$(IncludePath)</IncludePath>
-    <ReferencePath>$(SolutionDir)..\xtp\Source;$(ReferencePath)</ReferencePath>
-    <LibraryPath>$(SolutionDir)..\xtp\lib\vc160;$(LibraryPath)</LibraryPath>
+    <IncludePath>$(ProjectDir)..\..\xtp\Source;$(IncludePath)</IncludePath>
+    <ReferencePath>$(ProjectDir)..\..\xtp\Source;$(ReferencePath)</ReferencePath>
+    <LibraryPath>$(ProjectDir)..\..\xtp\lib\vc160;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <Midl>
