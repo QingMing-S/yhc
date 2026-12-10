@@ -141,6 +141,7 @@ jobs:
               /p:CharacterSet=MultiByte `
               /p:UseOfMfc=Static `
               "/p:PreprocessorDefinitions=_XTP_RETAIL%3B%(PreprocessorDefinitions)" `
+              "/p:IncludePath=$root%3B$(IncludePath)" `
               "/p:AdditionalIncludeDirectories=$root%3B%(AdditionalIncludeDirectories)" `
               "/p:AdditionalLibraryDirectories=$lib%3B%(AdditionalLibraryDirectories)" `
               /p:WholeProgramOptimization=false `
