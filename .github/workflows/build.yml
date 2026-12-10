@@ -110,6 +110,19 @@ jobs:
             Write-Host "patched: vc170 -> vc160"
           } else { throw "header patch anchor not found" }
 
+      - name: SDK 8.1 -> 已安装版本
+        shell: pwsh
+        run: |
+          $sdk = (Get-ChildItem "$env:ProgramFiles\Windows Kits\10\Include" -Directory |
+                  Where-Object { $_.Name -match '^10\.' } | Sort-Object Name -Descending |
+                  Select-Object -First 1).Name
+          if (-not $sdk) { throw "no Win10 SDK found" }
+          Write-Host "using SDK $sdk"
+          foreach ($p in @("worldgh0st\Server\Server.vcxproj","worldgh0st\Client\Client.vcxproj")) {
+            $t = Get-Content $p -Raw
+            Set-Content $p ($t.Replace("<WindowsTargetPlatformVersion>8.1</WindowsTargetPlatformVersion>", "<WindowsTargetPlatformVersion>$sdk</WindowsTargetPlatformVersion>")) -NoNewline
+          }
+
       - uses: microsoft/setup-msbuild@v2
 
       - name: 编译
