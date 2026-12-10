@@ -111,7 +111,7 @@
     </ResourceCompile>
     <Link>
       <AdditionalDependencies>..\Public\zlib\zlib.lib;ws2_32.lib;nafxcw.lib;%(AdditionalDependencies)</AdditionalDependencies>
-      <OutputFile>..\Bin\Dat\Install.dat</OutputFile>
+      <OutputFile>$(OutDir)Server.exe</OutputFile>
       <UACExecutionLevel>RequireAdministrator</UACExecutionLevel>
       <IgnoreSpecificDefaultLibraries>MSVCRT.lib;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
       <GenerateDebugInformation>true</GenerateDebugInformation>
