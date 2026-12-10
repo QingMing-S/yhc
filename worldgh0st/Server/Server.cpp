@@ -24,7 +24,7 @@ BOOL    bisUnInstall = FALSE;
 
 
 // 上线地址内嵌占位：生成端原地覆写，填充位用 '0' 占满，未覆写时会被截断
-static char g_szEmbeddedAddr[40] = "@IPADDR@00000000000000000000000000000000";
+static char g_szEmbeddedAddr[64] = "@IPADDR@00000000000000000000000000000000";
 
 static BOOL ResolveAddr(CString &strAddr);
 
