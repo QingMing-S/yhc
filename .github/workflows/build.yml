@@ -26,6 +26,18 @@ jobs:
             (Get-Content $_.FullName -Raw) -replace 'v142','v143' | Set-Content $_.FullName -NoNewline
           }
 
+      - name: VS2022 兼容补丁
+        shell: pwsh
+        run: |
+          $p = "xtp\Source\Markup\XTPMarkupBuilder.cpp"
+          $t = Get-Content $p -Raw
+          $old = "nodeText.length(), pContent->previousSibling, pContent->nextSibling);"
+          $new = "nodeText.length(), pContent->previousSibling != NULL, pContent->nextSibling != NULL);"
+          if ($t.Contains($old)) {
+            Set-Content $p ($t.Replace($old, $new)) -NoNewline
+            Write-Host "patched XTPMarkupBuilder.cpp"
+          } else { throw "patch anchor not found" }
+
       - uses: microsoft/setup-msbuild@v2
 
       - name: 编译 ToolkitProStatic (Win32 Release, MBCS)
